@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}展会客户跟进台{% endblock %}</title>
+    <title>{% block title %}Trade Show Lead Tracker{% endblock %}</title>
 
     <link
         rel="stylesheet"
@@ -11,15 +11,6 @@
     >
 </head>
 <body>
-    <header class="topbar">
-        <nav class="container nav" aria-label="主导航">
-            <a class="brand" href="{{ url_for('leads_page') }}">
-                展会客户跟进台
-            </a>
-            <span class="preview-label">客户管理</span>
-        </nav>
-    </header>
-
     <main class="container page">
         {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="alert alert-{{ category }}" role="status">

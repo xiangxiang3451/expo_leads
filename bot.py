@@ -25,16 +25,16 @@ from db import get_db
 
 logger = logging.getLogger(__name__)
 
-# 四个录入阶段。
+# Four stages of lead entry.
 COMPANY, CONTACT, PRODUCT, CONFIRM = range(4)
 
-# 处理私聊中的文字消息。
+# Handle text messages in private chats.
 PRIVATE = filters.ChatType.PRIVATE
 TEXT = PRIVATE & filters.TEXT & ~filters.COMMAND
 
 
 def save_lead(lead):
-    """使用 Flask 的数据库配置保存线索。"""
+    """Save a lead using the Flask application's database configuration."""
     with flask_app.app_context():
         with get_db() as connection:
             cursor = connection.execute(
@@ -55,22 +55,22 @@ def save_lead(lead):
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """显示使用说明。"""
+    """Show the available commands."""
     await update.message.reply_text(
-        "欢迎使用展会客户跟进助手。\n\n"
-        "/new 新增客户线索\n"
-        "/cancel 取消当前录入\n"
-        "/help 查看使用说明"
+        "Welcome to the Trade Show Lead Tracker.\n\n"
+        "/new - Add a lead\n"
+        "/cancel - Cancel the current entry\n"
+        "/help - Show instructions"
     )
 
 
 async def begin_lead(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """为当前用户创建草稿，开始录入。"""
+    """Create a draft for the current user and start lead entry."""
     context.user_data["lead_draft"] = {}
 
     await update.message.reply_text(
-        "请发送公司名称，最多 200 个字符。\n"
-        "随时发送 /cancel 可以取消。",
+        "Enter the company name (up to 200 characters).\n"
+        "Send /cancel at any time to cancel.",
         reply_markup=ReplyKeyboardRemove(),
     )
 
@@ -78,18 +78,18 @@ async def begin_lead(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def read_text(update, label, limit):
-    """校验文字是否为空、是否超过长度限制。"""
+    """Check that the message contains text within the character limit."""
     value = update.message.text.strip()
 
     if not value:
         await update.message.reply_text(
-            f"{label}不能为空，请重新发送。"
+            f"Please fill in the {label} field and try again."
         )
         return None
 
     if len(value) > limit:
         await update.message.reply_text(
-            f"{label}最多填写 {limit} 个字符，请重新发送。"
+            f"Use no more than {limit} characters for {label}. Please try again."
         )
         return None
 
@@ -97,8 +97,8 @@ async def read_text(update, label, limit):
 
 
 async def receive_company(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """保存公司名称，然后询问联系人。"""
-    value = await read_text(update, "公司名称", 200)
+    """Store the company name and ask for the contact's name."""
+    value = await read_text(update, "Company Name", 200)
 
     if value is None:
         return COMPANY
@@ -106,15 +106,15 @@ async def receive_company(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["lead_draft"]["company"] = value
 
     await update.message.reply_text(
-        "请发送联系人，最多 200 个字符。"
+        "Enter the contact's name (up to 200 characters)."
     )
 
     return CONTACT
 
 
 async def receive_contact(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """保存联系人，然后询问产品需求。"""
-    value = await read_text(update, "联系人", 200)
+    """Store the contact's name and ask for the product requirements."""
+    value = await read_text(update, "Contact Name", 200)
 
     if value is None:
         return CONTACT
@@ -122,15 +122,15 @@ async def receive_contact(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["lead_draft"]["contact"] = value
 
     await update.message.reply_text(
-        "请发送产品需求，最多 2000 个字符。"
+        "Enter the product requirements (up to 2000 characters)."
     )
 
     return PRODUCT
 
 
 async def receive_product(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """保存产品需求，并显示确认信息。"""
-    value = await read_text(update, "产品需求", 2000)
+    """Store the product requirements and show the draft for confirmation."""
+    value = await read_text(update, "Product Requirements", 2000)
 
     if value is None:
         return PRODUCT
@@ -139,18 +139,18 @@ async def receive_product(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lead["product"] = value
 
     await update.message.reply_text(
-        "请核对客户信息。\n\n"
-        f"公司名称：{lead['company']}\n"
-        f"联系人：{lead['contact']}\n"
-        "初始状态：待联系\n\n"
-        "产品需求见下一条。"
+        "Review the lead details before saving.\n\n"
+        f"Company Name: {lead['company']}\n"
+        f"Contact Name: {lead['contact']}\n"
+        "Initial Status: Awaiting Contact\n\n"
+        "The next message contains the product requirements."
     )
 
-    # 产品需求单独发送，避免较长内容超过消息长度限制。
+    # Send the requirements separately to keep long entries within the message limit.
     await update.message.reply_text(
-        f"产品需求\n{lead['product']}",
+        f"Product Requirements\n{lead['product']}",
         reply_markup=ReplyKeyboardMarkup(
-            [["确认保存", "取消录入"]],
+            [["Save Lead", "Cancel Entry"]],
             resize_keyboard=True,
             one_time_keyboard=True,
         ),
@@ -160,15 +160,15 @@ async def receive_product(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def confirm_lead(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """确认后写入数据库。"""
+    """Save the lead to the database after confirmation."""
     text = update.message.text.strip()
 
-    if text == "取消录入":
+    if text == "Cancel Entry":
         return await cancel(update, context)
 
-    if text != "确认保存":
+    if text != "Save Lead":
         await update.message.reply_text(
-            "请点击“确认保存”，或发送 /cancel 取消。"
+            'Tap "Save Lead" to confirm, or send /cancel to cancel.'
         )
         return CONFIRM
 
@@ -177,26 +177,26 @@ async def confirm_lead(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if lead_id is None:
         try:
-            # 在线程中执行同步数据库操作。
+            # Run the synchronous database operation in a worker thread.
             lead_id = await asyncio.to_thread(
                 save_lead,
                 dict(lead),
             )
         except sqlite3.Error:
-            logger.exception("保存客户线索失败")
+            logger.exception("Failed to save the lead")
 
             await update.message.reply_text(
-                "保存失败，请稍后再次发送“确认保存”，"
-                "或发送 /cancel 取消。"
+                'Could not save the lead. Send "Save Lead" again later '
+                "to retry, or send /cancel to cancel."
             )
             return CONFIRM
 
-        # 先记住保存结果，避免回复失败后重试时重复写入。
+        # Keep the saved ID so a failed reply can be retried without inserting a duplicate.
         lead["saved_id"] = lead_id
 
     await update.message.reply_text(
-        f"客户线索已保存，编号为 {lead_id}，状态为待联系。\n"
-        "刷新网页即可查看。发送 /new 可以继续录入。",
+        f"Lead #{lead_id} saved. Status: Awaiting Contact.\n"
+        "Refresh the web page to see it. Send /new to add another lead.",
         reply_markup=ReplyKeyboardRemove(),
     )
 
@@ -206,16 +206,16 @@ async def confirm_lead(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """结束当前用户的录入，清理对应草稿。"""
+    """End the current user's entry and clear their draft."""
     lead = context.user_data.pop("lead_draft", {})
 
     if lead.get("saved_id") is not None:
         text = (
-            f"编号 {lead['saved_id']} 的线索已保存，"
-            "可在网页中查看。"
+            f"Lead #{lead['saved_id']} has already been saved. "
+            "You can view it on the web page."
         )
     else:
-        text = "已取消录入。发送 /new 可以重新开始。"
+        text = "Entry canceled. Send /new to start again."
 
     await update.message.reply_text(
         text,
@@ -226,44 +226,44 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def reminder(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """处理暂时无法识别的消息。"""
+    """Respond to messages the bot does not recognize."""
     await update.message.reply_text(
-        "请按提示发送文字。"
-        "发送 /new 开始录入，或发送 /cancel 取消。"
+        "Reply with text as prompted. "
+        "Send /new to add a lead or /cancel to cancel."
     )
 
 
 async def set_commands(application):
-    """设置 Telegram 中的命令菜单。"""
+    """Set up the Telegram command menu."""
     await application.bot.set_my_commands(
         [
-            BotCommand("start", "查看使用说明"),
-            BotCommand("new", "新增客户线索"),
-            BotCommand("cancel", "取消当前录入"),
-            BotCommand("help", "查看使用说明"),
+            BotCommand("start", "Show instructions"),
+            BotCommand("new", "Add a lead"),
+            BotCommand("cancel", "Cancel the current entry"),
+            BotCommand("help", "Show instructions"),
         ]
     )
 
 
 async def on_error(update, context):
-    """记录错误，并尽可能向用户提示。"""
+    """Log the error and notify the user if possible."""
     logger.error(
-        "处理失败，错误类型为 %s",
+        "Could not process the update. Error type: %s",
         type(context.error).__name__,
     )
 
     if isinstance(update, Update) and update.effective_message is not None:
         try:
             await update.effective_message.reply_text(
-                "处理出现错误，请发送 /new 重新开始。"
-                "已保存的线索可在网页中查看。"
+                "Could not process your message. Send /new to start again. "
+                "You can view saved leads on the web page."
             )
         except TelegramError:
-            logger.warning("暂时无法向 Telegram 回复消息")
+            logger.warning("Could not send a reply on Telegram")
 
 
 def build_application(token):
-    """创建 Bot 并注册命令和对话流程。"""
+    """Create the bot and register its commands and conversation handlers."""
     application = (
         Application.builder()
         .token(token)
@@ -336,10 +336,10 @@ def main():
 
     if not token:
         raise RuntimeError(
-            "请在 .env 中设置 TELEGRAM_BOT_TOKEN。"
+            "Set TELEGRAM_BOT_TOKEN in the .env file."
         )
 
-    # 启动前检查数据库是否已经初始化。
+    # Check that the database has been initialized before starting the bot.
     try:
         with flask_app.app_context():
             get_db().execute(
@@ -351,14 +351,14 @@ def main():
             )
     except sqlite3.Error as error:
         raise RuntimeError(
-            "请先运行 python -m flask --app app init-db "
-            "初始化数据库。"
+            "Run 'python -m flask --app app init-db' "
+            "to initialize the database first."
         ) from error
 
     application = build_application(token)
 
     logger.info(
-        "Bot 启动，数据库为 %s",
+        "Starting the bot with database %s",
         flask_app.config["DATABASE"],
     )
 
@@ -374,7 +374,7 @@ if __name__ == "__main__":
         level=logging.INFO,
     )
 
-    # HTTP 请求地址包含 Bot Token，关闭常规请求日志。
+    # Suppress routine HTTP request logs because request URLs contain the bot token.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 

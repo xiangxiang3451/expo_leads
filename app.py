@@ -27,26 +27,26 @@ app.config.update(
 )
 
 if not app.config["SECRET_KEY"]:
-    raise RuntimeError("请先在项目根目录的 .env 中设置 SECRET_KEY。")
+    raise RuntimeError("Set SECRET_KEY in the .env file in the project root.")
 
 CSRFProtect(app)
 db.init_app(app)
 
 STATUS_LABELS = {
-    "pending": "待联系",
-    "contacted": "已联系",
-    "quoted": "已报价",
+    "pending": "Awaiting Contact",
+    "contacted": "Contacted",
+    "quoted": "Quote Sent",
 }
 
 
 @app.context_processor
 def template_variables():
-    """向所有模板提供状态名称。"""
+    """Make follow-up status labels available to all templates."""
     return {"status_labels": STATUS_LABELS}
 
 
 def get_lead_or_404(lead_id):
-    """查询单条线索，找不到时返回 404。"""
+    """Fetch a lead by ID or return a 404 error if it does not exist."""
     lead = db.get_db().execute(
         "SELECT * FROM leads WHERE id = ?",
         (lead_id,),
@@ -59,39 +59,39 @@ def get_lead_or_404(lead_id):
 
 
 def read_lead_form():
-    """读取并校验新增、编辑表单。"""
+    """Read and validate the form used to create or edit a lead."""
     lead = {}
     errors = []
 
     for field, label, limit in (
-        ("company", "公司名称", 200),
-        ("contact", "联系人", 200),
-        ("product", "产品需求", 2000),
+        ("company", "Company Name", 200),
+        ("contact", "Contact Name", 200),
+        ("product", "Product Requirements", 2000),
     ):
         value = request.form.get(field, "").strip()
         lead[field] = value
 
         if not value:
-            errors.append(f"请填写{label}。")
+            errors.append(f"Please fill in the {label} field.")
         elif len(value) > limit:
-            errors.append(f"{label}最多填写 {limit} 个字符。")
+            errors.append(f"Use no more than {limit} characters for {label}.")
 
     lead["status"] = request.form.get("status", "")
 
     if lead["status"] not in STATUS_LABELS:
-        errors.append("请选择有效的跟进状态。")
+        errors.append("Please select a valid follow-up status.")
 
     return lead, errors
 
 
 @app.get("/")
 def leads_page():
-    """显示列表，按产品需求和状态进行组合筛选。"""
+    """Show leads filtered by product requirements and follow-up status."""
     q = request.args.get("q", "").strip()
     status = request.args.get("status", "")
 
     if status and status not in STATUS_LABELS:
-        abort(400, description="跟进状态无效。")
+        abort(400, description="Invalid follow-up status.")
 
     connection = db.get_db()
 
@@ -105,7 +105,7 @@ def leads_page():
         (q, status, status),
     ).fetchall()
 
-    # 统计全部线索的状态数量。
+    # Count all leads by status, regardless of the active filters.
     counts = {value: 0 for value in STATUS_LABELS}
 
     rows = connection.execute(
@@ -132,7 +132,7 @@ def leads_page():
 
 @app.route("/leads/new", methods=["GET", "POST"])
 def create_lead_page():
-    """显示新增表单，并保存新线索。"""
+    """Display the new lead form and save a valid submission."""
     lead = {
         "company": "",
         "contact": "",
@@ -159,20 +159,20 @@ def create_lead_page():
                     ),
                 )
 
-            flash("客户线索已新增。", "success")
+            flash("Lead added.", "success")
             return redirect(url_for("leads_page"), code=303)
 
     return render_template(
         "lead_edit.html",
         lead=lead,
         errors=errors,
-        title="新增客户线索",
+        title="Add Lead",
     ), (400 if errors else 200)
 
 
 @app.route("/leads/<int:lead_id>/edit", methods=["GET", "POST"])
 def edit_lead_page(lead_id):
-    """显示编辑表单，并更新线索。"""
+    """Display the edit form and save changes to the lead."""
     lead = get_lead_or_404(lead_id)
     errors = []
 
@@ -203,20 +203,20 @@ def edit_lead_page(lead_id):
                 if cursor.rowcount == 0:
                     abort(404)
 
-            flash("客户线索已更新。", "success")
+            flash("Lead updated.", "success")
             return redirect(url_for("leads_page"), code=303)
 
     return render_template(
         "lead_edit.html",
         lead=lead,
         errors=errors,
-        title="编辑客户线索",
+        title="Edit Lead",
     ), (400 if errors else 200)
 
 
 @app.post("/leads/<int:lead_id>/delete")
 def delete_lead(lead_id):
-    """删除指定线索。"""
+    """Delete the lead with the given ID."""
     with db.get_db() as connection:
         cursor = connection.execute(
             "DELETE FROM leads WHERE id = ?",
@@ -226,7 +226,7 @@ def delete_lead(lead_id):
         if cursor.rowcount == 0:
             abort(404)
 
-    flash("客户线索已删除。", "success")
+    flash("Lead deleted.", "success")
     return redirect(url_for("leads_page"), code=303)
 
 

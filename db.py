@@ -7,7 +7,7 @@ from flask.cli import with_appcontext
 
 
 def get_db():
-    """在当前请求中获取数据库连接。"""
+    """Get the database connection for the current application context."""
     if "db" not in g:
         g.db = sqlite3.connect(
             current_app.config["DATABASE"],
@@ -19,7 +19,7 @@ def get_db():
 
 
 def close_db(error=None):
-    """请求结束后关闭连接。"""
+    """Close the database connection when the application context ends."""
     connection = g.pop("db", None)
 
     if connection is not None:
@@ -27,7 +27,7 @@ def close_db(error=None):
 
 
 def init_db():
-    """根据 schema.sql 创建数据表。"""
+    """Create the database tables defined in schema.sql."""
     database_path = Path(current_app.config["DATABASE"])
     database_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -39,7 +39,7 @@ def init_db():
 @with_appcontext
 def init_db_command():
     init_db()
-    click.echo("数据库初始化完成。")
+    click.echo("Database initialized.")
 
 
 def init_app(app):
