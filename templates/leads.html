@@ -26,50 +26,7 @@
 </dl>
 
 <section class="card" aria-label="Lead list">
-    <form
-        class="filters"
-        action="{{ url_for('leads_page') }}"
-        method="get"
-    >
-        <label>
-            Search by Product
-            <input
-                type="search"
-                name="q"
-                value="{{ q }}"
-                placeholder="e.g., oil-resistant rubber seals"
-            >
-        </label>
 
-        <label>
-            Follow-up Status
-            <select name="status">
-                <option value="">All Statuses</option>
-
-                {% for value, label in status_labels.items() %}
-                    <option
-                        value="{{ value }}"
-                        {% if value == selected_status %}selected{% endif %}
-                    >
-                        {{ label }}
-                    </option>
-                {% endfor %}
-            </select>
-        </label>
-
-        <button class="button" type="submit">Search</button>
-
-        <a
-            class="button button-secondary"
-            href="{{ url_for('leads_page') }}"
-        >
-            Reset
-        </a>
-    </form>
-
-    <p class="table-meta">
-        Leads shown: {{ leads | length }} · The totals above include all leads.
-    </p>
 
     <div class="table-wrap">
         <table>
@@ -126,7 +83,7 @@
                 {% else %}
                     <tr>
                         <td class="empty-state" colspan="5">
-                            No matching leads. Adjust the filters or add a new lead.
+                            No leads yet. Add your first lead.
                         </td>
                     </tr>
                 {% endfor %}

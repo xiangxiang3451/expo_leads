@@ -86,8 +86,7 @@ def read_lead_form():
 
 @app.get("/")
 def leads_page():
-    """Show leads filtered by product requirements and follow-up status."""
-    q = request.args.get("q", "").strip()
+    """Show leads filtered by follow-up status."""
     status = request.args.get("status", "")
 
     if status and status not in STATUS_LABELS:
@@ -97,12 +96,12 @@ def leads_page():
 
     leads = connection.execute(
         """
-        SELECT * FROM leads
-        WHERE instr(product, ?) > 0
-          AND (? = '' OR status = ?)
+        SELECT *
+        FROM leads
+        WHERE (? = '' OR status = ?)
         ORDER BY id DESC
         """,
-        (q, status, status),
+        (status, status),
     ).fetchall()
 
     # Count all leads by status, regardless of the active filters.
@@ -125,7 +124,6 @@ def leads_page():
         "leads.html",
         leads=leads,
         counts=counts,
-        q=q,
         selected_status=status,
     )
 
